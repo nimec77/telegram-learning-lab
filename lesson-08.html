@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 8: What if the user doesn't use your keywords?</title>
+<link rel="canonical" href="https://nimec77.github.io/telegram-learning-lab/lesson-08.html">
+<style>
+:root{color-scheme:light;--ink:#172b28;--muted:#455d57;--green:#22534c;--paper:#f5f4ea;--line:#c9d5cd;--card:#fffef9;--lime:#dafaab}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 system-ui,sans-serif}
+main,nav{max-width:830px;margin:auto;padding:0 24px}nav{padding-top:24px;padding-bottom:20px}a{color:#185851;text-underline-offset:.18em}
+header{background:var(--green);color:#fff;padding:38px 34px;border-radius:20px}header a{color:var(--lime)}
+h1,h2,h3{line-height:1.15}h1{font-size:clamp(2.2rem,7vw,4rem);margin:.18em 0}h2{font-size:1.75rem;margin:6px 0 14px}
+section{padding:30px 0;border-bottom:1px solid var(--line)}.over{font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;font-weight:750}.muted{color:var(--muted)}
+.card,details{background:var(--card);padding:16px 20px;border:1px solid var(--line);border-radius:12px;margin:13px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:0}
+summary{font-weight:700;cursor:pointer}label{display:block;font-weight:650}textarea{width:100%;min-height:90px;resize:vertical;font:inherit;padding:10px;margin:5px 0;border:1px solid #667c75;border-radius:8px}button{font:inherit;font-weight:700;cursor:pointer;color:white;background:#22534c;border:none;border-radius:8px;padding:8px 15px;margin:.25em .2em .25em 0}button.secondary{background:#e9efe7;color:var(--ink)}:focus-visible{outline:3px solid #a04900;outline-offset:2px}
+pre{overflow:auto;padding:14px;background:#182c28;color:#f0f5e8;border-radius:8px;font-size:.9rem;line-height:1.5}code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}pre code{overflow-wrap:normal}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px;vertical-align:top}#out{white-space:pre-wrap;min-height:4.5em;border-left:5px solid #567d5e}
+footer{padding:25px 0;color:var(--muted)}@media(max-width:540px){main,nav{padding-left:14px;padding-right:14px}.grid{grid-template-columns:1fr}header{padding:24px 18px}}
+@media print{header{background:white;color:black;padding:10px 0}button,textarea,nav{display:none}section{break-inside:avoid}}
+.tablewrap{overflow-x:auto;max-width:100%}.tablewrap table{min-width:560px}</style></head><body><nav aria-label="Lesson navigation"><a href="lesson-07.html">← Lesson 07</a> · <a href="index.html#course">Course roadmap</a></nav><main><header><div class="over">Telegram Learning Lab · Lesson 08</div><h1>Lesson 8: What if the user doesn't use your keywords?</h1><p><strong>Duration: 110 minutes | Rust | TeleShelf support assistant</strong></p><p>In Lesson 7, you built a keyword retriever with exact version filtering. Today you'll compare it with semantic retrieval: locating relevant evidence when the question is phrased differently.</p></header><section id="step-1"><h2>1. Theory (20 minutes)</h2><p>An embedding is a vector of numbers derived from text using a trained model. Semantically related phrases often produce vectors with similar directions, even if they share few words.</p><p>For example, &quot;Why do I see a letter instead of an avatar?&quot; and &quot;Author initials are shown when a profile photo is unavailable&quot; might be close in embedding space. That's a hypothesis to test, not a guaranteed result.</p><p>Cosine similarity:</p><p><code>cos(a,b) = dot(a,b) / (norm(a) × norm(b))</code></p><p>It ranges from −1 to 1 for nonzero real vectors. A high score is not a probability of correctness or proof that the source answers the question.</p><p>Read: <a href="https://developers.google.com/machine-learning/clustering/dnn-clustering/supervised-similarity">Google: Measuring similarity from embeddings</a></p></section><section id="step-2"><h2>2. Extend the knowledge base (15 minutes)</h2><p>Keep PHOTO, UPDATE and START from Lesson 7. Add one entry:</p><div class="tablewrap"><table><thead><tr><th scope="col">ID</th><th scope="col">Version</th><th scope="col">Keywords</th><th scope="col">Evidence</th></tr></thead><tbody><tr><td>DIAG</td><td>0.66.1</td><td>diagnostics, update, failed</td><td>Optional diagnostics can report which part of an app update failed and the technical cause.</td></tr></tbody></table></div><p><a href="https://github.com/nimec77/teleshelf-pro/releases/tag/v0.66.1">TeleShelf v0.66.1 documented source</a></p><p>Now there are two candidates for 0.66.1. Preserve each entry's source and exact version. Do not put the version in the vector and hope that similarity enforces it; filter using metadata as before.</p></section><section id="step-3"><h2>3. Implement semantic scoring (30 minutes)</h2><p>In your Lesson 7 crate, implement this pure-Rust function. Calculate with f64 to reduce overflow risk from f32 multiplication:</p><pre><code>pub fn cosine(a: &amp;[f32], b: &amp;[f32]) -&gt; Option&lt;f64&gt; {
+    if a.is_empty() || a.len() != b.len() {
+        return None;
+    }
+
+    let (mut dot, mut aa, mut bb) = (0.0_f64, 0.0_f64, 0.0_f64);
+    for (&amp;x, &amp;y) in a.iter().zip(b) {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let (x, y) = (f64::from(x), f64::from(y));
+        dot += x * y;
+        aa += x * x;
+        bb += y * y;
+    }
+
+    if aa == 0.0 || bb == 0.0 {
+        return None;
+    }
+    let s = dot / (aa.sqrt() * bb.sqrt());
+    s.is_finite().then(|| s.clamp(-1.0, 1.0))
+}</code></pre><p>Test identical vectors → 1, orthogonal → 0, opposite → −1 (use floating-point tolerance); empty, zero, dimension mismatch and NaN → None.</p><p>To integrate it, embed your query and each entry's evidence with the same model. Filter entries to the installed version, score each remaining entry, sort descending by score. If the version is unknown, Clarify. If no eligible evidence or a relevant candidate's vector is invalid, HandOff rather than silently trusting a partial ranking. A tie or close score should prompt a clarification. Use an explicit minimum score and minimum lead over the next candidate; values must be evaluated, not guessed as universal constants.</p></section><section id="step-4"><h2>4. Produce real embeddings (20 minutes)</h2><p>Optional local model: FastEmbed Rust. It requires ONNX Runtime and downloads model files on first use (internet required for setup). No paid API is needed. Keep the model/version fixed and record them.</p><p><a href="https://docs.rs/fastembed/7.8.0/fastembed/">FastEmbed 7.8.0 documentation</a></p><p>Create a separate binary or feature in your lab, add <code>fastembed = &quot;=7.8.0&quot;</code> in Cargo.toml and use the documented API:</p><pre><code>use fastembed::{EmbeddingModel, TextEmbedding, TextInitOptions};
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let mut model = TextEmbedding::try_new(
+        TextInitOptions::new(EmbeddingModel::AllMiniLML6V2)
+            .with_show_download_progress(true),
+    )?;
+    let vectors = model.embed(vec![
+        &quot;Author initials are shown when a profile photo is unavailable.&quot;,
+        &quot;Optional diagnostics report the failed app update stage and technical cause.&quot;,
+        &quot;Why do I see a letter instead of an avatar?&quot;,
+    ], None)?;
+    println!(&quot;PHOTO: {:?}&quot;, vectors[2].len());
+    // In your lab, compare vectors[2] with vectors[0] and vectors[1].
+    Ok(())
+}</code></pre><p>Use the Rust cosine function to print the actual scores for both candidates; extend to UPDATE and START using their unchanged evidence. For a fallback if model setup is unavailable, create small hand-written vectors to test sorting and version filtering. Label those as synthetic: they do not demonstrate semantic accuracy.</p></section><section id="step-5"><h2>5. Compare both retrievers (20 minutes)</h2><p>Use identical questions and knowledge entries. Decide the expected outcomes before running either method. These are fictional examples, with conservative exact-version matching.</p><div class="tablewrap"><table><thead><tr><th scope="col">Question</th><th scope="col">Version</th><th scope="col">Expected</th></tr></thead><tbody><tr><td>Why initials instead of photo in comment?</td><td>0.66.1</td><td>PHOTO</td></tr><tr><td>Why do I see a letter instead of an avatar?</td><td>0.66.1</td><td>PHOTO</td></tr><tr><td>How can I find what went wrong when installing?</td><td>0.66.1</td><td>DIAG</td></tr><tr><td>Android update verification error</td><td>0.66.4</td><td>UPDATE</td></tr><tr><td>Account unavailable at startup</td><td>0.66.5</td><td>START</td></tr><tr><td>Why initials instead of photo in comment?</td><td>0.66.4</td><td>HandOff</td></tr><tr><td>How do I change my wallpaper?</td><td>0.66.1</td><td>HandOff</td></tr><tr><td>Why do I see a letter instead of an avatar?</td><td>Unknown</td><td>Clarify</td></tr><tr><td>I have a problem with the app</td><td>0.66.1</td><td>Clarify or HandOff</td></tr></tbody></table></div><p>For each row, record expected ID/decision, keyword result, semantic top candidate, cosine score, second-best score when one exists, and semantic decision. Do not tune on all of the rows and then call the results an independent evaluation: use a few examples to set tentative thresholds and write fresh paraphrases and negative cases to test them. For a known version with one candidate, only the minimum score gate applies, not the lead requirement. Compare how many correct decisions each method makes on the same held-out questions, and separately count incorrect evidence selected for HandOff/Clarify cases.</p></section><section id="step-6"><h2>6. Final check (5 minutes)</h2><p>Pass only selected, version-matched evidence and its URL into your review-only draft stage. Reject any invented instructions, even if relevance is high. No automatic sending, real customer data, or Telegram connection.</p><p><strong>Done when:</strong> cosine unit tests pass, you have compared retrieval results on the same fixtures (or explicitly marked the synthetic-vector fallback), and you can explain one case where keyword or semantic search fails. No model is guaranteed to win.</p><p><strong>Key takeaway:</strong> semantic ranking helps with wording variation. Metadata and evidence review keep that ranking from becoming an unsupported support answer.</p></section><footer>Telegram Learning Lab · Lesson 08</footer></main></body></html>

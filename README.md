@@ -36,3 +36,6 @@ Open `lesson-06.html` for a 100-minute exercise using a supplied TeleShelf FAQ. 
 
 ## Lesson 07
 Open `lesson-07.html` for a 105-minute offline Rust retrieval lab: exact version filtering, keyword scoring, tie clarification, and handoff when evidence is missing. Fictional tickets only; no model API, Telegram connection or sending.
+
+## Lesson 08
+Open `lesson-08.html` for a 110-minute Rust lab comparing keyword retrieval and semantic embeddings while preserving exact version filtering. Optional local FastEmbed model setup; synthetic vectors are a fallback for mechanics only. Fictional data, review-only drafts, no Telegram connection or sending.
