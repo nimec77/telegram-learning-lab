@@ -39,3 +39,6 @@ Open `lesson-07.html` for a 105-minute offline Rust retrieval lab: exact version
 
 ## Lesson 08
 Open `lesson-08.html` for a 110-minute Rust lab comparing keyword retrieval and semantic embeddings while preserving exact version filtering. Optional local FastEmbed model setup; synthetic vectors are a fallback for mechanics only. Fictional data, review-only drafts, no Telegram connection or sending.
+
+## Lesson 09
+Open `lesson-09.html` for a 110-minute offline Rust lab on hybrid retrieval, reciprocal rank fusion, evidence gates and review-only decisions. The synthetic fixtures test mechanics, not semantic accuracy. Run `rustc --edition=2021 --test lesson-09-reference.rs -o /tmp/lesson9-ref && /tmp/lesson9-ref` for reference tests.
