@@ -42,3 +42,7 @@ Open `lesson-08.html` for a 110-minute Rust lab comparing keyword retrieval and 
 
 ## Lesson 09
 Open `lesson-09.html` for a 110-minute offline Rust lab on hybrid retrieval, reciprocal rank fusion, evidence gates and review-only decisions. The synthetic fixtures test mechanics, not semantic accuracy. Run `rustc --edition=2021 --test lesson-09-reference.rs -o /tmp/lesson9-ref && /tmp/lesson9-ref` for reference tests.
+
+## AI engineering interview practice
+
+Open [`interview/index.html`](https://nimec77.github.io/telegram-learning-lab/interview/) for the separate daily track. Each lesson includes three practice prompts, technical theory and a browser-only quiz. Add numbered `interview/day-NN.html` files and link them from the track index. Use the existing quiz markup and stable IDs; run `node test-interview-quizzes.cjs` after `npm ci`.

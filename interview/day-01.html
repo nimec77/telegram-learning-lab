@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Day 1: Debugging a RAG answer | Telegram Learning Lab</title><link rel="canonical" href="https://nimec77.github.io/telegram-learning-lab/interview/day-01.html"><style>:root{color-scheme:light;--paper:#f5f4ea;--card:#fffef9;--teal:#22534c;--ink:#172b28;--muted:#425b54;--line:#c9d5cd;--lime:#dafaab}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 system-ui,sans-serif}main,nav{width:min(100%,830px);margin:auto;padding:0 22px}nav{padding-top:22px;padding-bottom:20px}a{color:#185851;text-underline-offset:.18em;overflow-wrap:anywhere}header{background:var(--teal);color:white;padding:clamp(21px,5vw,36px);border-radius:18px}h1,h2,h3{line-height:1.15}h1{font-size:clamp(2rem,7.5vw,3.75rem);margin:.2em 0 .4em}h2{font-size:1.65rem;margin-top:0}.over{color:var(--lime);font-size:.82rem;text-transform:uppercase;letter-spacing:.11em;font-weight:750}.muted{color:var(--muted)}section{padding:26px 0 14px;border-bottom:1px solid var(--line)}.card,details,fieldset{background:var(--card);border:1px solid var(--line);padding:14px 18px;border-radius:10px;margin:12px 0;min-width:0}summary{cursor:pointer;font-weight:700}legend{font-weight:700;max-width:100%}label{display:flex;align-items:baseline;gap:.65em;padding:.45em 0;cursor:pointer}input{accent-color:var(--teal)}button{font:inherit;font-weight:700;background:var(--teal);color:white;border:0;border-radius:7px;padding:.58em 1em;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #a04900;outline-offset:4px}#quiz-feedback{min-height:1.7em;font-weight:650}footer{padding:20px 0 30px;color:var(--muted)}@media(max-width:440px){main,nav{padding-left:14px;padding-right:14px} .card,details,fieldset{padding:12px}}</style></head>
+<body><nav aria-label="Lesson navigation"><a href="index.html">← Interview practice</a> · <a href="../index.html#course">Lab roadmap</a></nav>
+<main><header><div class="over">Interview practice · Day 01 · 30 minutes</div><h1>Debugging a RAG answer</h1><p>Learn to distinguish a model that never got the right evidence from a model that got it and used it badly.</p></header>
+<section aria-labelledby="questions"><h2 id="questions">1. Try the interview questions · 7 min</h2>
+<ol><li><strong>Explain:</strong> What does retrieval-augmented generation (RAG) add to a plain LLM call? When would you choose it over fine-tuning?</li>
+<li><strong>Design:</strong> Your assistant answers questions about versioned help docs. Users ask both for cryptic error codes and in their own words. How would you find relevant passages and prevent wrong-version answers?</li>
+<li><strong>Diagnose:</strong> Answer accuracy drops after a release. How would you tell whether the retriever, context assembly, or generation is responsible?</li></ol>
+<p class="muted">Give each answer aloud in 60–90 seconds. State one test that could prove your explanation wrong.</p></section>
+<section aria-labelledby="theory"><h2 id="theory">2. Study the theory · 13 min</h2>
+<div class="card"><h3>Retrieval is not training</h3><p>RAG finds external passages at request time and puts them in the model’s context. It can use newly updated facts without retraining. Prompting changes instructions, not what evidence is available; fine-tuning changes learned behavior and is useful for stable patterns such as a specialized response style. It is not a reliable way to keep a factual catalog current.</p></div>
+<div class="card"><h3>Filter for eligibility, rank for usefulness</h3><p>Apply version and access constraints before treating a passage as evidence. Lexical retrieval is a useful baseline for identifiers such as <code>E17</code>; embeddings can find paraphrases; hybrid retrieval can combine candidates, and reranking can improve their order. Check which passages reach the final context after assembly and truncation. When the version is unknown, ask for it if it changes the answer. When no applicable passage exists, say so rather than answering from a nearby version.</p></div>
+<div class="card"><h3>Measure the stages separately</h3><p>Label a small held-out set with expected passages, expected answers, and cases that should trigger clarification or abstention. For a one-passage case, hit@k asks if the expected passage appears in the top <em>k</em>; with multiple labeled passages, recall@k measures the fraction retrieved. Answer correctness measures whether the answer satisfies the question; grounding checks whether its claims follow from the evidence. A correct-looking citation is not proof of either. Review failures at both the search output and the prompt boundary.</p></div></section>
+<section aria-labelledby="worked"><h2 id="worked">3. Work an example · 8 min</h2>
+<p>A fictional app has two versions. In v1, <code>E17</code> means “clear the cache.” In v2, it means “reauthorize the device.” The assistant says “clear the cache” to a v2 user.</p>
+<details><summary>Reveal the debugging walkthrough</summary><ol><li>If only v1 is returned, check version filtering and indexing before changing the prompt.</li><li>If the v2 passage is retrieved but missing from the actual model input, inspect reranking, context assembly and truncation.</li><li>If the relevant v2 passage is present in the final context and the model still answers with v1, reproduce on the fixed input and inspect how it follows the evidence. Rerun with the known-good passage to compare.</li></ol><p>Add a v2 control, a same-code v1 distractor, a paraphrase, and a missing-version case. Keep the evaluation examples out of the tuning set.</p></details>
+<p>Reading: <a href="https://openai.com/interview-guide/">OpenAI’s interview guide</a> describes engineering assessment, not these specific prompts. For technical grounding, see <a href="https://www.anthropic.com/research/contextual-retrieval">Anthropic on contextual retrieval</a> and <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">OpenAI’s Q&amp;A evaluation example</a>.</p>
+</section>
+<section aria-labelledby="quiz"><h2 id="quiz">4. Knowledge check · 2 min</h2>
+<form id="quiz-form" action="#quiz" autocomplete="off"><fieldset><legend>The final model input includes the applicable v2 passage and no v1 passage. The model nevertheless gives the v1 instruction. What is the best next diagnostic step?</legend>
+<label><input type="radio" name="choice" value="A" required><span>A. Tune retrieval to return a larger set of passages.</span></label>
+<label><input type="radio" name="choice" value="B"><span>B. Rebuild the index with smaller chunks.</span></label>
+<label><input type="radio" name="choice" value="C"><span>C. Hold the context fixed and test how the model uses the v2 evidence.</span></label>
+<label><input type="radio" name="choice" value="D"><span>D. Modify the version filter to admit more versions.</span></label>
+</fieldset><button type="submit">Check answer</button><p id="quiz-feedback" role="status" aria-live="polite"></p></form>
+<noscript><p>Turn on JavaScript to check your answer on this page.</p></noscript></section>
+<footer>Practice prompt, not a verbatim employer question. Your selection is not sent or saved.</footer>
+</main><script>
+(() => {
+  const form = document.getElementById('quiz-form');
+  const status = document.getElementById('quiz-feedback');
+  const feedback = Object.freeze({
+    A: 'Not quite. A larger candidate set does not explain ignoring an applicable passage that was in the final input.',
+    B: 'Not quite. Chunking is worth checking when the needed evidence is missing or incomplete; here the applicable passage made it through.',
+    C: 'Correct. The evidence is already in the context. Hold it fixed to isolate how the model interprets and follows it.',
+    D: 'Not quite. Allowing more versions introduces distractors and does not address the failure on the observed v2 context.'
+  });
+  form.addEventListener('change', () => { status.textContent = ''; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const choice = form.querySelector('input[name="choice"]:checked');
+    status.textContent = choice ? feedback[choice.value] : 'Choose one answer first.';
+  });
+})();
+</script></body></html>
