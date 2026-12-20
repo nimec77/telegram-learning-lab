@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Day 2: When should a RAG assistant abstain? | Telegram Learning Lab</title><link rel="canonical" href="https://nimec77.github.io/telegram-learning-lab/interview/day-02.html"><style>:root{color-scheme:light;--paper:#f5f4ea;--card:#fffef9;--teal:#22534c;--ink:#172b28;--muted:#425b54;--line:#c9d5cd;--lime:#dafaab}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 system-ui,sans-serif}main,nav{width:min(100%,830px);margin:auto;padding:0 22px}nav{padding-top:22px;padding-bottom:20px}a{color:#185851;text-underline-offset:.18em;overflow-wrap:anywhere}header{background:var(--teal);color:white;padding:clamp(21px,5vw,36px);border-radius:18px}h1,h2,h3{line-height:1.15}h1{font-size:clamp(2rem,7.5vw,3.75rem);margin:.2em 0 .4em}h2{font-size:1.65rem;margin-top:0}.over{color:var(--lime);font-size:.82rem;text-transform:uppercase;letter-spacing:.11em;font-weight:750}.muted{color:var(--muted)}section{padding:26px 0 14px;border-bottom:1px solid var(--line)}.card,details,fieldset{background:var(--card);border:1px solid var(--line);padding:14px 18px;border-radius:10px;margin:12px 0;min-width:0}summary{cursor:pointer;font-weight:700}legend{font-weight:700;max-width:100%}label{display:flex;align-items:baseline;gap:.65em;padding:.45em 0;cursor:pointer}input{accent-color:var(--teal)}button{font:inherit;font-weight:700;background:var(--teal);color:white;border:0;border-radius:7px;padding:.58em 1em;cursor:pointer}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #a04900;outline-offset:4px}#quiz-feedback{min-height:1.7em;font-weight:650}footer{padding:20px 0 30px;color:var(--muted)}@media(max-width:440px){main,nav{padding-left:14px;padding-right:14px} .card,details,fieldset{padding:12px}}</style></head>
+<body><nav aria-label="Lesson navigation"><a href="index.html">← Interview practice</a> · <a href="day-01.html">Day 1</a> · <a href="../index.html#course">Lab roadmap</a></nav>
+<main><header><div class="over">Interview practice · Day 02 · 30 minutes</div><h1>When should a RAG assistant abstain?</h1><p>Learn to tell whether a stricter answering policy helps users or just improves the score on the questions it still answers.</p></header>
+<section aria-labelledby="questions"><h2 id="questions">1. Try the interview questions · 7 min</h2>
+<ol><li><strong>Explain:</strong> An assistant reports 96% accuracy. What would you ask before deciding whether users are better served?</li>
+<li><strong>Design:</strong> For a versioned help assistant, when should the system answer, ask a clarifying question, or hand off? How would you select a threshold without tuning on your final test set?</li>
+<li><strong>Diagnose:</strong> A stricter threshold lowers wrong answers but doubles the support queue. How would you decide whether to ship it?</li></ol>
+<p class="muted">Answer aloud in 60–90 seconds each. Name the denominator, the user impact, and one test you would run.</p></section>
+<section aria-labelledby="theory"><h2 id="theory">2. Study the theory · 13 min</h2>
+<div class="card"><h3>Three denominators, three questions</h3><ul>
+<li><strong>Coverage</strong> = answered requests ÷ incoming requests. How often did we answer directly?</li>
+<li><strong>Accuracy among answers</strong> = correct answers ÷ answered requests. How reliable were the answers we gave? This is undefined if we answered nothing. Under binary scoring, its complement is selective risk.</li>
+<li><strong>Correct answers per incoming request</strong> = correct answers ÷ incoming requests. How often did the first response give a correct answer? This does not credit successful follow-ups.</li></ul>
+<p>Count correct, wrong, and deferred separately. For a multi-turn system, also measure whether a clarification or handoff led to resolution and how long it took.</p></div>
+<div class="card"><h3>Choose what to do before choosing a threshold</h3><p>Think of a Rust enum: <code>Answer</code>, <code>Clarify</code>, <code>HandOff</code>. If knowing the app version would change the instruction, ask for the version. If the version is known but no applicable evidence supports an answer, hand off or say what you couldn't verify. Answer only when the evidence applies and supports the claim. A high retrieval score measures similarity, not truth or a calibrated probability that an answer is correct.</p></div>
+<div class="card"><h3>Compare policies on the same cases</h3><p>On a development set, try a range of thresholds and examine the tradeoff between wrong answers and coverage. Set a maximum tolerable error rate and check review capacity. Freeze the policy, then compare it with the baseline on the same held-out questions. Break down results for known vs. unknown versions, paraphrases, and no-evidence cases. Small slices are noisy: show counts and inspect which individual requests changed decision.</p></div></section>
+<section aria-labelledby="worked"><h2 id="worked">3. Work an example · 8 min</h2>
+<p>Two policies see the same 100 requests. The baseline answers 80, with 72 correct. The stricter policy answers 50, with 48 correct. Compute coverage, accuracy among answers, and correct answers per incoming request. Would you ship the stricter policy?</p>
+<details><summary>Reveal the worked example</summary><p>Coverage falls from 80% to 50%; accuracy among answers rises from 90% to 96%; correct answers per incoming request fall from 72% to 48%. Wrong answers fall from 8 to 2, while deferrals rise from 20 to 50. I would not ship on the 96% figure alone. Look at which requests stopped getting answers, what a wrong answer costs, and whether the extra deferrals can be resolved without an unacceptable wait.</p></details>
+<p>Reading: <a href="https://github.com/future-research/candidate-assessment/blob/main/ASSESSMENT.md">Future’s public candidate assessment</a> is one real example of evaluating a guardrail and justifying its review load. <a href="https://papers.neurips.cc/paper_files/paper/2017/hash/4a8423d5e91fda00bb7e46540e2b0cf1-Abstract.html">Geifman and El-Yaniv on selective classification</a> provides the risk–coverage framing. The original prompts above adapt those themes to RAG.</p></section>
+<section aria-labelledby="quiz"><h2 id="quiz">4. Knowledge check · 2 min</h2>
+<form id="quiz-form" action="#quiz" autocomplete="off"><fieldset><legend>On the same 200 requests, policy X answers 150 and gets 120 right; policy Y answers 100 and gets 90 right. Which statement is supported by these results?</legend>
+<label><input type="radio" name="choice" value="A" required><span>A. Y has 90% coverage because 90 of its 100 answers are correct.</span></label>
+<label><input type="radio" name="choice" value="B"><span>B. Y has higher accuracy among answers, but gives fewer correct first responses per incoming request.</span></label>
+<label><input type="radio" name="choice" value="C"><span>C. X gives the same number of wrong answers as Y, because both saw the same requests.</span></label>
+<label><input type="radio" name="choice" value="D"><span>D. Y resolves fewer requests overall, even after clarification and handoff.</span></label>
+</fieldset><button type="submit">Check answer</button><p id="quiz-feedback" role="status" aria-live="polite"></p></form>
+<noscript><p>Turn on JavaScript to check your answer on this page.</p></noscript></section>
+<footer>Practice prompts, not verbatim employer questions. Your selection is not sent or saved.</footer>
+</main><script>
+(() => {
+  const form = document.getElementById('quiz-form');
+  const status = document.getElementById('quiz-feedback');
+  const feedback = Object.freeze({
+    A: 'Not quite. Coverage is 100 out of 200, or 50%. The 90% uses only answered requests.',
+    B: 'Correct. Accuracy among answers rises from 80% to 90%, while correct answers per incoming request fall from 60% to 45%.',
+    C: 'Not quite. Subtract the correct answers from the attempted answers: X has 30 wrong answers and Y has 10.',
+    D: 'Not quite. The results do not say what happened after either policy deferred.'
+  });
+  form.addEventListener('change', () => { status.textContent = ''; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const choice = form.querySelector('input[name="choice"]:checked');
+    status.textContent = choice ? feedback[choice.value] : 'Choose one answer first.';
+  });
+})();
+</script></body></html>
